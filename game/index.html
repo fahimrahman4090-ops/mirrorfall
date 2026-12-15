@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mirrorfall: Spot the Difference — 6 realms, 36 scenes, 6 guardians, 18 relics, endless mode</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --ink: #f5f0ff; --dim: #b9aede; --panel: rgba(38, 28, 78, .88);
+    --panel2: rgba(58, 44, 112, .92); --gold: #ffd60a; --pink: #ff2e88;
+    --teal: #2ee6c8; --red: #ff5964;
+  }
+  body {
+    font-family: "Trebuchet MS", "Segoe UI", system-ui, sans-serif; color: var(--ink);
+    background:
+      radial-gradient(1100px 600px at 18% -10%, #5a3d99 0%, transparent 60%),
+      radial-gradient(900px 700px at 105% 15%, #8a2a6d 0%, transparent 55%),
+      linear-gradient(160deg, #1b1035 0%, #2b1055 55%, #160a2e 100%);
+    min-height: 100vh; overflow-x: hidden;
+  }
+  #stars-bg { position: fixed; inset: 0; pointer-events: none; opacity: .8; }
+  #app { position: relative; max-width: 1280px; margin: 0 auto; padding: 18px 20px 40px; }
+  header.top { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+  .logo { font-size: 40px; font-weight: 900; letter-spacing: .5px;
+    background: linear-gradient(92deg, #fff 10%, var(--gold) 45%, var(--pink) 90%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    filter: drop-shadow(0 3px 10px rgba(255,46,136,.35)); }
+  .tagline { color: var(--dim); font-size: 15px; margin-top: 2px; }
+  .wallet { margin-left: auto; display: flex; gap: 10px; flex-wrap: wrap; }
+  .pill { background: var(--panel); border: 1px solid rgba(255,255,255,.16);
+    padding: 8px 14px; border-radius: 999px; font-weight: 700; font-size: 15px; }
+  nav.tabs { display: flex; gap: 8px; margin: 16px 0; flex-wrap: wrap; }
+  button { font: inherit; cursor: pointer; border: none; border-radius: 12px;
+    padding: 10px 18px; font-weight: 800; color: var(--ink);
+    background: var(--panel2); border: 1px solid rgba(255,255,255,.18);
+    transition: transform .08s, filter .15s; }
+  button:hover { filter: brightness(1.18); transform: translateY(-1px); }
+  button:active { transform: translateY(1px); }
+  button.primary { background: linear-gradient(92deg, var(--pink), #ff7a3d); color: #fff;
+    box-shadow: 0 6px 22px rgba(255,46,136,.45); }
+  button.gold { background: linear-gradient(92deg, #ffb703, var(--gold)); color: #4a2f00; }
+  button:disabled { opacity: .45; cursor: not-allowed; transform: none; }
+  button.active { outline: 2px solid var(--gold); }
+  .screen { display: none; }
+  .screen.on { display: block; animation: fadein .35s ease; }
+  @keyframes fadein { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; } }
+
+  /* --- branching road map --- */
+  .realm-row { display: grid; grid-template-columns: 240px 1fr; gap: 16px; margin-bottom: 14px;
+    background: var(--panel); border: 1px solid rgba(255,255,255,.13);
+    border-radius: 18px; padding: 14px 18px; align-items: center; }
+  .realm-name { font-size: 21px; font-weight: 900; }
+  .realm-blurb { color: var(--dim); font-size: 13.5px; margin-top: 3px; line-height: 1.35; }
+  .road { display: flex; align-items: center; gap: 0; }
+  .node { position: relative; width: 64px; height: 64px; border-radius: 50%; flex: none;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    font-size: 22px; font-weight: 900; background: #3a2a6d;
+    border: 3px solid rgba(255,255,255,.25); color: var(--ink); padding: 0; }
+  .node .stars { font-size: 10px; color: var(--gold); letter-spacing: 1px; height: 12px; }
+  .node.locked { opacity: .38; filter: grayscale(.8); }
+  .node.done { border-color: var(--teal); background: #14524a; }
+  .node.next { border-color: var(--gold); box-shadow: 0 0 0 4px rgba(255,214,10,.25), 0 0 24px rgba(255,214,10,.5);
+    animation: pulse 1.6s infinite; }
+  .node.guardian { width: 76px; height: 76px; font-size: 30px;
+    background: radial-gradient(circle at 35% 30%, #7a1f4d, #3d0f2e); border-color: var(--pink); }
+  .link { flex: 1; height: 5px; min-width: 14px; border-radius: 3px;
+    background: repeating-linear-gradient(90deg, rgba(255,255,255,.4) 0 8px, transparent 8px 16px); }
+  @keyframes pulse { 50% { box-shadow: 0 0 0 8px rgba(255,214,10,.12), 0 0 34px rgba(255,214,10,.75); } }
+
+  /* --- play screen --- */
+  .hud { display: flex; gap: 10px; align-items: stretch; flex-wrap: wrap; margin-bottom: 12px; }
+  .hud .big-counter { background: linear-gradient(92deg, #ff2e88, #ff7a3d); border-radius: 16px;
+    padding: 8px 22px; text-align: center; box-shadow: 0 8px 26px rgba(255,46,136,.4); }
+  .big-counter .num { font-size: 40px; font-weight: 900; line-height: 1; }
+  .big-counter .lbl { font-size: 12px; font-weight: 800; letter-spacing: 2px; text-transform: uppercase; }
+  .hud .stat { background: var(--panel); border: 1px solid rgba(255,255,255,.15);
+    border-radius: 16px; padding: 8px 18px; min-width: 118px; }
+  .stat .v { font-size: 26px; font-weight: 900; line-height: 1.1; }
+  .stat .k { font-size: 11.5px; color: var(--dim); font-weight: 800; letter-spacing: 1.6px; text-transform: uppercase; }
+  .timerbar { height: 12px; border-radius: 8px; background: rgba(255,255,255,.14); overflow: hidden; margin-bottom: 14px; }
+  .timerbar > div { height: 100%; border-radius: 8px; width: 100%;
+    background: linear-gradient(90deg, var(--teal), var(--gold)); transition: width .2s linear; }
+  .timerbar.low > div { background: linear-gradient(90deg, var(--red), #ff7a3d); }
+  .panels { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  .panel-wrap { position: relative; }
+  .panel-label { position: absolute; top: 10px; left: 12px; z-index: 3; font-weight: 900;
+    background: rgba(20,10,45,.72); padding: 4px 14px; border-radius: 999px; font-size: 14px;
+    border: 1px solid rgba(255,255,255,.3); }
+  canvas.scene { width: 100%; aspect-ratio: 1; display: block; border-radius: 18px; cursor: crosshair;
+    border: 3px solid rgba(255,255,255,.35); box-shadow: 0 18px 44px rgba(0,0,0,.5); background: #87ceeb; }
+  canvas.scene.shake { animation: shake .32s; }
+  @keyframes shake { 20% { transform: translateX(-7px); } 45% { transform: translateX(6px); }
+    70% { transform: translateX(-4px); } 90% { transform: translateX(3px); } }
+  .tools { display: flex; gap: 10px; margin-top: 14px; flex-wrap: wrap; }
+  .tool { display: flex; align-items: center; gap: 8px; font-size: 15px; }
+  .tool .count { background: var(--gold); color: #4a2f00; border-radius: 999px;
+    padding: 1px 9px; font-size: 13px; }
+  .tool.armed { outline: 3px solid var(--teal); }
+  #toast { position: fixed; left: 50%; bottom: 34px; transform: translateX(-50%) translateY(20px);
+    background: rgba(24,14,54,.95); border: 1px solid var(--gold); color: var(--ink);
+    padding: 13px 24px; border-radius: 14px; font-weight: 800; font-size: 17px;
+    opacity: 0; pointer-events: none; transition: all .3s; z-index: 60; max-width: 90vw; text-align: center; }
+  #toast.on { opacity: 1; transform: translateX(-50%); }
+  .scene-title { font-size: 26px; font-weight: 900; margin-bottom: 4px; }
+  .scene-sub { color: var(--dim); margin-bottom: 12px; font-size: 15px; }
+
+  /* --- cards / modals --- */
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 14px; }
+  .card { background: var(--panel); border: 1px solid rgba(255,255,255,.14);
+    border-radius: 18px; padding: 18px; }
+  .card h3 { font-size: 19px; margin-bottom: 6px; }
+  .card p { color: var(--dim); font-size: 14.5px; line-height: 1.45; }
+  .card .icon { font-size: 40px; }
+  .card.locked { opacity: .45; filter: grayscale(.7); }
+  .overlay { position: fixed; inset: 0; background: rgba(12,6,30,.78); z-index: 50;
+    display: none; align-items: center; justify-content: center; padding: 20px; }
+  .overlay.on { display: flex; }
+  .modal { background: linear-gradient(165deg, #37256e, #221447); border: 1px solid rgba(255,255,255,.25);
+    border-radius: 24px; padding: 30px 34px; max-width: 760px; width: 100%; text-align: center;
+    box-shadow: 0 30px 80px rgba(0,0,0,.6); animation: pop .3s ease; }
+  @keyframes pop { from { transform: scale(.92); opacity: 0; } }
+  .modal h2 { font-size: 34px; font-weight: 900; margin-bottom: 8px; }
+  .modal .sub { color: var(--dim); font-size: 16px; line-height: 1.5; margin-bottom: 18px; }
+  .draft-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin: 18px 0; }
+  .draft-card { padding: 22px 14px; border-radius: 18px; font-size: 15px; }
+  .draft-card .icon { font-size: 46px; display: block; margin-bottom: 8px; }
+  .draft-card b { font-size: 18px; display: block; margin-bottom: 6px; }
+  .draft-card span { color: var(--dim); line-height: 1.4; display: block; }
+  .result-stars { font-size: 54px; color: var(--gold); letter-spacing: 8px;
+    text-shadow: 0 4px 24px rgba(255,214,10,.55); }
+  .result-lines { font-size: 18px; line-height: 1.75; margin: 12px 0 20px; }
+  .btn-row { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+  .diff-row { display: flex; gap: 10px; flex-wrap: wrap; margin: 6px 0 18px; }
+  .howto { line-height: 1.75; font-size: 16.5px; color: #e8e2ff; max-width: 860px; }
+  .howto b { color: var(--gold); }
+  h2.section { font-size: 28px; font-weight: 900; margin: 8px 0 14px; }
+  .muted { color: var(--dim); }
+</style>
+</head>
+<body>
+<canvas id="stars-bg"></canvas>
+<div id="app">
+  <header class="top">
+    <div>
+      <div class="logo">🪞 MIRRORFALL</div>
+      <div class="tagline">Spot the difference across the Twin World — 6 realms · 36 scenes · 6 guardians · 18 relics · endless mode</div>
+    </div>
+    <div class="wallet">
+      <span class="pill" id="pill-coins">🪙 0</span>
+      <span class="pill" id="pill-stars">⭐ 0/108</span>
+      <span class="pill" id="pill-relics">🔮 0/18 relics</span>
+      <button id="btn-mute" title="Sound on/off">🔊</button>
+    </div>
+  </header>
+
+  <nav class="tabs">
+    <button data-tab="map" class="active">🗺️ Branching Road</button>
+    <button data-tab="play" id="tab-play" disabled>🔎 Scene</button>
+    <button data-tab="workshop">🛠️ Workshop</button>
+    <button data-tab="collection">🔮 Relic Collection</button>
+    <button data-tab="howto">❓ How to Play</button>
+    <button id="btn-endless" class="gold">♾️ Endless Mode</button>
+  </nav>
+
+  <!-- MAP / TITLE -->
+  <section id="screen-map" class="screen on">
+    <div class="diff-row" id="diff-row"></div>
+    <div id="realm-list"></div>
+    <p class="muted">Clear a scene to unlock the next stretch of road. Every realm ends with a
+      <b style="color:var(--pink)">guardian boss scene</b> — phased, timed, and hiding a golden relic difference.
+      After each scene, draft 1 of 3 tools to carry onward. Progress saves automatically.</p>
+  </section>
+
+  <!-- PLAY -->
+  <section id="screen-play" class="screen">
+    <div class="scene-title" id="scene-title"></div>
+    <div class="scene-sub" id="scene-sub"></div>
+    <div class="hud">
+      <div class="big-counter"><div class="num" id="hud-remaining">0</div><div class="lbl">differences left</div></div>
+      <div class="stat"><div class="v" id="hud-time">0:00</div><div class="k">time left</div></div>
+      <div class="stat"><div class="v" id="hud-lives">❤️❤️❤️❤️</div><div class="k">lives</div></div>
+      <div class="stat"><div class="v" id="hud-score">0</div><div class="k">score</div></div>
+      <div class="stat"><div class="v" id="hud-combo">×1</div><div class="k">combo streak</div></div>
+      <div class="stat"><div class="v" id="hud-found">0/0</div><div class="k">found</div></div>
+    </div>
+    <div class="timerbar" id="timerbar"><div id="timerfill"></div></div>
+    <div class="panels">
+      <div class="panel-wrap"><span class="panel-label">🌍 Original</span>
+        <canvas class="scene" id="canvas-left" width="560" height="560"></canvas></div>
+      <div class="panel-wrap"><span class="panel-label">🪞 The Twin</span>
+        <canvas class="scene" id="canvas-right" width="560" height="560"></canvas></div>
+    </div>
+    <div class="tools" id="tools"></div>
+    <div style="margin-top:14px" class="btn-row">
+      <button id="btn-pause">⏸️ Pause</button>
+      <button id="btn-restart">↻ Restart scene</button>
+      <button id="btn-quit">🗺️ Back to road</button>
+    </div>
+  </section>
+
+  <!-- WORKSHOP -->
+  <section id="screen-workshop" class="screen">
+    <h2 class="section">🛠️ Permanent Workshop</h2>
+    <p class="muted" style="margin-bottom:16px">Spend coins earned in scenes on upgrades that last forever.</p>
+    <div class="grid" id="workshop-grid"></div>
+  </section>
+
+  <!-- COLLECTION -->
+  <section id="screen-collection" class="screen">
+    <h2 class="section">🔮 Relic Collection — 18 relics of the Twin World</h2>
+    <p class="muted" style="margin-bottom:16px">One golden difference in certain scenes carries a relic. Find it to claim the relic and its permanent bonus.</p>
+    <div class="grid" id="relic-grid"></div>
+  </section>
+
+  <!-- HOW TO -->
+  <section id="screen-howto" class="screen">
+    <h2 class="section">❓ How to Play Mirrorfall</h2>
+    <div class="howto">
+      <p>Two near-identical pictures sit side by side: the <b>Original</b> and its <b>Twin</b>.
+      Somewhere between them, props have vanished, changed colour, grown, shrunk, moved, or appeared from nowhere.</p>
+      <p>👆 <b>Click either picture</b> where they differ. A ring marks each difference you find, and the big counter
+      shows how many remain. Wrong clicks cost a life and 5 seconds — find them all before the clock or your hearts run out.</p>
+      <p>🗺️ Journey the <b>branching road</b> through <b>6 realms</b> and <b>36 scenes</b>. Each realm ends with a
+      <b>guardian boss</b>: a dense, tightly-timed scene that <b>shifts at half-way</b>, adding fresh differences.</p>
+      <p>🃏 After every scene, <b>draft 1 of 3 tools</b> — Hint Lens, Time Freeze, Magnifier, Mistake Shield,
+      Hourglass, Second Heart — and spend coins in the <b>permanent workshop</b>.</p>
+      <p>🔮 Hunt the <b>18 golden relics</b> hidden as special differences, earn up to <b>3 stars</b> per scene,
+      build <b>combo streaks</b> for score, then test yourself in <b>3 difficulties</b> and the escalating <b>endless mode</b>.</p>
+      <p>⌨️ Keys: <b>H</b> hint · <b>F</b> freeze · <b>P</b> pause · <b>Esc</b> back to road. Progress saves in your browser.</p>
+    </div>
+  </section>
+</div>
+
+<!-- DRAFT / RESULT / PAUSE overlay -->
+<div class="overlay" id="overlay"><div class="modal" id="modal"></div></div>
+<div id="toast"></div>
+<div id="selftest" style="display:none"></div>
+
+<script type="module" src="src/game.js"></script>
+</body>
+</html>
